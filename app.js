@@ -29,12 +29,34 @@ let powerUpTiempo = 0
 let particulas = []
 let ultimaDireccion = null
 
-// Sonidos
-const sonidoComida = new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU')
-const sonidoGameOver = new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU')
-const sonidoPowerUp = new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU')
+// Sonidos: notas en hercios que toca el propio navegador, sin ficheros de audio
+const NOTAS = {
+    comida: [660, 880],
+    powerUp: [523, 659, 784, 1047],
+    gameOver: [392, 330, 262]
+}
+const DURACION_NOTA = 0.09
+let audio = null
+
+function sonar(notas) {
+    notas.forEach((frecuencia, i) => {
+        const inicio = audio.currentTime + i * DURACION_NOTA
+        const oscilador = audio.createOscillator()
+        const volumen = audio.createGain()
+        oscilador.type = "square"
+        oscilador.frequency.value = frecuencia
+        volumen.gain.setValueAtTime(0.08, inicio)
+        volumen.gain.exponentialRampToValueAtTime(0.001, inicio + DURACION_NOTA)
+        oscilador.connect(volumen).connect(audio.destination)
+        oscilador.start(inicio)
+        oscilador.stop(inicio + DURACION_NOTA)
+    })
+}
 
 function iniciarJuego(){
+    // El navegador solo deja sonar si el audio se abre con una pulsación
+    if (!audio) audio = new AudioContext()
+    audio.resume()
     snake = [{x: 200, y: 200}]
     direccion = "right"
     ultimaDireccion = "right"
@@ -109,7 +131,7 @@ function jugar(){
     snake.unshift(cabeza) 
     
     if (cabeza.x === comida.x && cabeza.y === comida.y) {
-        sonidoComida.play()
+        sonar(NOTAS.comida)
         puntuacion++
         actualizarVelocidad()
         comida = generarComida()
@@ -119,7 +141,7 @@ function jugar(){
             powerUp = generarPowerUp()
         }
     } else if (powerUp && cabeza.x === powerUp.x && cabeza.y === powerUp.y) {
-        sonidoPowerUp.play()
+        sonar(NOTAS.powerUp)
         activarPowerUp()
         powerUp = null
     } else {
@@ -138,7 +160,7 @@ function jugar(){
 
 function gameOver() {
     juegoIniciado = false
-    sonidoGameOver.play()
+    sonar(NOTAS.gameOver)
     if (puntuacion > record) {
         localStorage.setItem("record", puntuacion)
         finalScore.textContent = `¡Nuevo récord! Puntuación: ${puntuacion}`
