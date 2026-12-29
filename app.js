@@ -43,6 +43,7 @@ const DURACION_NOTA = 0.09
 let audio = null
 
 function sonar(notas) {
+    if (!audio) return
     notas.forEach((frecuencia, i) => {
         const inicio = audio.currentTime + i * DURACION_NOTA
         const oscilador = audio.createOscillator()
@@ -59,8 +60,8 @@ function sonar(notas) {
 
 function iniciarJuego(){
     // El navegador solo deja sonar si el audio se abre con una pulsación
-    if (!audio) audio = new AudioContext()
-    audio.resume()
+    if (!audio && typeof AudioContext !== "undefined") audio = new AudioContext()
+    audio?.resume()
     snake = [{x: 200, y: 200}]
     direccion = "right"
     ultimaDireccion = "right"
@@ -257,6 +258,7 @@ function dibujar(){
         ctx.beginPath()
         ctx.arc(canvas.width/2, canvas.height/2, 100, 0, Math.PI * 2)
         ctx.stroke()
+        ctx.lineWidth = 1
     }
 
     // Va lo último: cada fotograma borra el tablero entero
@@ -270,7 +272,10 @@ function generarComida(){
             x: Math.floor(Math.random() * (canvas.width / TAM)) * TAM,
             y: Math.floor(Math.random() * (canvas.height / TAM)) * TAM
         }
-    } while(snake.some(segmento => segmento.x === pos.x && segmento.y === pos.y))
+    } while(
+        snake.some(segmento => segmento.x === pos.x && segmento.y === pos.y) ||
+        (powerUp && powerUp.x === pos.x && powerUp.y === pos.y)
+    )
     return pos
 }
 

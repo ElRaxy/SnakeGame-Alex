@@ -6,18 +6,19 @@ const path = require("node:path")
 const vm = require("node:vm")
 
 // Carga app.js con un navegador de mentira y apunta los textos del tablero y los fotogramas pedidos
-function cargarJuego(recordGuardado = null) {
+function cargarJuego(recordGuardado = null, conAudio = true) {
     const textos = []
     const fotogramas = []
     const elementos = {}
+    const pintura = {}
     const guardado = { record: recordGuardado }
-    const ctx = new Proxy({}, {
+    const ctx = new Proxy(pintura, {
         get: (_, nombre) => {
             if (nombre === "fillText") return texto => textos.push(texto)
             if (nombre === "clearRect") return () => { textos.length = 0 }
             return () => ({ addColorStop() {} })
         },
-        set: () => true
+        set: (p, nombre, valor) => { p[nombre] = valor; return true }
     })
     class AudioContext {
         currentTime = 0
@@ -30,7 +31,7 @@ function cargarJuego(recordGuardado = null) {
         }
     }
     const juego = vm.createContext({
-        AudioContext,
+        ...(conAudio && { AudioContext }),
         Audio: class { play() {} },
         document: {
             getElementById: id => elementos[id] ??= {
@@ -48,6 +49,7 @@ function cargarJuego(recordGuardado = null) {
     return {
         textos,
         fotogramas,
+        pintura,
         marcador: () => elementos.marcador.textContent,
         ejecutar: codigo => vm.runInContext(codigo, juego)
     }
@@ -67,6 +69,13 @@ test("«PAUSA» se ve mientras dura la pausa", () => {
     ejecutar("pausarJuego()")
     fotogramas.shift()(64)
     assert.deepStrictEqual(textos, [])
+})
+
+test("en pausa la serpiente no avanza", () => {
+    const { fotogramas, ejecutar } = empezar("pausarJuego()")
+    for (let i = 1; i <= 5; i++) fotogramas.shift()(i * 1000)
+    ejecutar("jugar()")
+    assert.strictEqual(ejecutar("JSON.stringify(snake)"), '[{"x":200,"y":200}]')
 })
 
 test("reiniciar a media partida no arranca otro bucle", () => {
@@ -99,4 +108,27 @@ test("sumar puntos nunca frena la serpiente", () => {
 test("WASD funciona con Bloq Mayús", () => {
     const { ejecutar } = empezar("cambiarDireccion({ key: 'W' })")
     assert.strictEqual(ejecutar("direccion"), "up")
+})
+
+test("sin sonido en el navegador se juega igual", () => {
+    const { ejecutar } = cargarJuego(null, false)
+    ejecutar("iniciarJuego(); comida = { x: 220, y: 200 }; jugar()")
+    assert.strictEqual(ejecutar("puntuacion"), 1)
+})
+
+test("la comida no cae sobre la pieza dorada", () => {
+    // El azar propone primero la casilla de la pieza dorada y después otra
+    const { ejecutar } = empezar(`
+        powerUp = { x: 0, y: 0 }
+        const azar = [0, 0, 0.5, 0.25]
+        Math.random = () => azar.shift()
+    `)
+    assert.strictEqual(ejecutar("JSON.stringify(generarComida())"), '{"x":200,"y":100}')
+})
+
+test("la rejilla recupera su grosor después de la pieza dorada", () => {
+    const { pintura, ejecutar } = empezar("powerUpActivo = true; dibujar()")
+    assert.strictEqual(pintura.lineWidth, 1)
+    ejecutar("powerUpActivo = false; dibujar()")
+    assert.strictEqual(pintura.lineWidth, 1)
 })

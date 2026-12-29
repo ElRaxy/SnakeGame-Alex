@@ -63,6 +63,39 @@ test("chocar suena", () => {
     assert.deepStrictEqual(notas, [392, 330, 262])
 })
 
+test("las notas llegan al altavoz, con volumen y duración", () => {
+    const { ejecutar } = cargarJuego()
+    ejecutar(`
+        var caminos = [], reanudado = 0
+        audio = {
+            currentTime: 10,
+            destination: "altavoz",
+            resume() { reanudado++ },
+            createGain: () => ({
+                gain: { setValueAtTime(v) { this.volumen = v }, exponentialRampToValueAtTime() {} },
+                connect(a) { this.salida = a; return a }
+            }),
+            createOscillator: () => ({
+                frequency: {},
+                connect(a) { this.salida = a; return a },
+                start(t) { this.inicio = t },
+                stop(t) { caminos.push({ volumen: this.salida.gain.volumen, salida: this.salida.salida, dura: t - this.inicio, inicio: this.inicio }) }
+            })
+        }
+        iniciarJuego()
+        sonar(NOTAS.comida)
+    `)
+    const caminos = ejecutar("caminos")
+    assert.strictEqual(ejecutar("reanudado"), 1)
+    assert.strictEqual(caminos.length, 2)
+    for (const c of caminos) {
+        assert.strictEqual(c.salida, "altavoz")
+        assert.ok(c.volumen > 0.01 && c.volumen <= 1)
+        assert.ok(c.dura > 0.02)
+    }
+    assert.ok(caminos[1].inicio > caminos[0].inicio)
+})
+
 test("moverse sin más no suena", () => {
     const { notas, ejecutar } = cargarJuego()
     ejecutar("comida = { x: 0, y: 0 }; jugar()")
