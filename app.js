@@ -29,6 +29,10 @@ let powerUpTiempo = 0
 let particulas = []
 let ultimaDireccion = null
 
+// El récord guardado se ve desde que se abre la página
+puntuacion = 0
+actualizarMarcador()
+
 // Sonidos: notas en hercios que toca el propio navegador, sin ficheros de audio
 const NOTAS = {
     comida: [660, 880],
@@ -64,13 +68,15 @@ function iniciarJuego(){
     velocidad = 150
     comida = generarComida()
     juegoPausado = false
+    const yaEnMarcha = juegoIniciado
     juegoIniciado = true
     powerUp = null
     powerUpActivo = false
     particulas = []
     gameOverScreen.style.display = "none"
     clearInterval(intervalo)
-    requestAnimationFrame(actualizarJuego)
+    // Reiniciar a media partida no arranca un segundo bucle
+    if (!yaEnMarcha) requestAnimationFrame(actualizarJuego)
     actualizarMarcador()
     
     // Remover el event listener anterior si existe
@@ -98,14 +104,15 @@ function actualizarJuego(tiempoActual) {
 function pausarJuego() {
     if (!juegoIniciado) return
     juegoPausado = !juegoPausado
-    if (juegoPausado) {
-        ctx.fillStyle = "rgba(0, 0, 0, 0.7)"
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-        ctx.fillStyle = "#4CAF50"
-        ctx.font = "30px 'Press Start 2P'"
-        ctx.textAlign = "center"
-        ctx.fillText("PAUSA", canvas.width/2, canvas.height/2)
-    }
+}
+
+function dibujarPausa() {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.7)"
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = "#4CAF50"
+    ctx.font = "30px 'Press Start 2P'"
+    ctx.textAlign = "center"
+    ctx.fillText("PAUSA", canvas.width/2, canvas.height/2)
 }
 
 function jugar(){
@@ -163,6 +170,7 @@ function gameOver() {
     sonar(NOTAS.gameOver)
     if (puntuacion > record) {
         localStorage.setItem("record", puntuacion)
+        actualizarMarcador()
         finalScore.textContent = `¡Nuevo récord! Puntuación: ${puntuacion}`
     } else {
         finalScore.textContent = `Puntuación: ${puntuacion}`
@@ -250,6 +258,9 @@ function dibujar(){
         ctx.arc(canvas.width/2, canvas.height/2, 100, 0, Math.PI * 2)
         ctx.stroke()
     }
+
+    // Va lo último: cada fotograma borra el tablero entero
+    if (juegoPausado) dibujarPausa()
 }
 
 function generarComida(){
@@ -326,7 +337,8 @@ function cambiarDireccion(event){
         "d": "right"
     }
     
-    const nueva = teclas[event.key]
+    // Con Bloq Mayús, WASD llega en mayúsculas
+    const nueva = teclas[event.key] || teclas[event.key.toLowerCase()]
     if (!nueva) return
 
     // Prevenir movimiento en dirección opuesta
@@ -350,8 +362,9 @@ function actualizarMarcador() {
 }
 
 function actualizarVelocidad() {
-    if (puntuacion % 5 === 0) {
-        velocidad = Math.max(50, velocidad - 10)
+    // Con piezas doradas se puede ir ya por debajo de 50: no se frena
+    if (puntuacion % 5 === 0 && velocidad > 50) {
+        velocidad -= 10
     }
 }
 
